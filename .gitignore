@@ -2,3 +2,8 @@
 *.pdb
 *.log
 .vs/
+
+# notes and settings for AI agents, kept on the author's PC only
+CLAUDE.md
+AGENTS.md
+.claude/
