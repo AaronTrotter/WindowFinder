@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="420" viewBox="0 0 940 420">
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="125%">
+<feDropShadow dx="0" dy="6" stdDeviation="8" flood-opacity="0.16"/></filter>
+<linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9d9f2"/><stop offset="1" stop-color="#e9e1f5"/></linearGradient>
+<marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2f6fde"/></marker></defs>
+<rect width="940" height="420" rx="12" fill="url(#wall)"/>
+<g filter="url(#sh)"><rect x="24" y="25" width="450" height="337" rx="8" fill="#f9f9f9" stroke="#d6d6d6"/></g>
+<rect x="38" y="37" width="16" height="16" rx="4" fill="#0f6cbd"/><text x="46" y="49.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">M</text>
+<text x="66" y="49.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Inbox - Mail</text>
+<path d="M454 40 l5 5 l-5 5" stroke="#555" stroke-width="1.4" fill="none"/>
+<rect x="38" y="69" width="16" height="16" rx="4" fill="#2b7bd8"/><text x="46" y="81.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">C</text>
+<text x="66" y="81.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">README.md - Visual Studio Code</text>
+<path d="M454 72 l5 5 l-5 5" stroke="#555" stroke-width="1.4" fill="none"/>
+<rect x="38" y="101" width="16" height="16" rx="4" fill="#e8a317"/><text x="46" y="113.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">F</text>
+<text x="66" y="113.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Downloads - File Explorer</text>
+<path d="M454 104 l5 5 l-5 5" stroke="#555" stroke-width="1.4" fill="none"/>
+<rect x="28" y="125" width="442" height="32" rx="5" fill="#e8eef9"/>
+<rect x="38" y="133" width="16" height="16" rx="4" fill="#7a4fd6"/><text x="46" y="145.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">R</text>
+<text x="66" y="145.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Export Settings<tspan fill="#c42b1c" font-size="12">   [lost, off screen]</tspan></text>
+<path d="M454 136 l5 5 l-5 5" stroke="#555" stroke-width="1.4" fill="none"/>
+<rect x="38" y="165" width="16" height="16" rx="4" fill="#3a8e5c"/><text x="46" y="177.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">N</text>
+<text x="66" y="177.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">shopping list.txt - Notepad<tspan fill="#6b6b6b" font-size="12">   [minimized]</tspan></text>
+<path d="M454 168 l5 5 l-5 5" stroke="#555" stroke-width="1.4" fill="none"/>
+<rect x="38" y="197" width="16" height="16" rx="4" fill="#1f3a68"/><text x="46" y="209.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">></text>
+<text x="66" y="209.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Windows PowerShell</text>
+<path d="M454 200 l5 5 l-5 5" stroke="#555" stroke-width="1.4" fill="none"/>
+<line x1="28" x2="470" y1="225.5" y2="225.5" stroke="#e3e3e3"/>
+<text x="66" y="250.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Rescue lost windows (bring here: Middle (2560x1440, main))</text>
+<text x="66" y="282.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Shortcuts</text>
+<path d="M454 273 l5 5 l-5 5" stroke="#555" stroke-width="1.4" fill="none"/>
+<path d="M39 310 l4 4 l8 -9" stroke="#1f1f1f" stroke-width="1.6" fill="none"/>
+<text x="66" y="314.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Start with Windows</text>
+<text x="66" y="346.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Exit</text>
+<g filter="url(#sh)"><rect x="468" y="48" width="330" height="314" rx="8" fill="#f9f9f9" stroke="#d6d6d6"/></g>
+<rect x="472" y="52" width="322" height="32" rx="5" fill="#e8eef9"/>
+<text x="510" y="72.5" font-size="13" font-weight="600" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Bring here: Middle (2560x1440, main)</text>
+<line x1="472" x2="794" y1="88.5" y2="88.5" stroke="#e3e3e3"/>
+<text x="510" y="113.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Move to Left (1920x1080)</text>
+<text x="510" y="145.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Move to Middle (2560x1440, main)</text>
+<text x="510" y="177.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Move to Right (1920x1080)</text>
+<line x1="472" x2="794" y1="193.5" y2="193.5" stroke="#e3e3e3"/>
+<text x="510" y="218.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Focus (bring to front)</text>
+<text x="510" y="250.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Maximize</text>
+<text x="510" y="282.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Minimize</text>
+<text x="510" y="314.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Restore</text>
+<text x="510" y="346.5" font-size="13" font-weight="400" fill="#1b1b1b" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">Center on its monitor</text>
+<rect x="0" y="372" width="940" height="48" fill="#eef1f6" opacity="0.96"/>
+<line x1="0" x2="940" y1="372" y2="372" stroke="#d3d8e0"/>
+<rect x="784" y="380" width="40" height="32" rx="5" fill="#dde3ec"/>
+<g transform="translate(794,385) scale(0.68)">
+ <rect x="0" y="10" width="9" height="12" fill="#a0aab9"/><rect x="10" y="6" width="12" height="16" fill="#4696ff"/>
+ <rect x="23" y="10" width="9" height="12" fill="#a0aab9"/><rect x="14" y="23" width="4" height="4" fill="#9a9a9a"/><rect x="10" y="27" width="12" height="3" fill="#9a9a9a"/></g>
+<text x="916" y="394" font-size="12" fill="#1b1b1b" text-anchor="end" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">14:32</text>
+<text x="916" y="410" font-size="12" fill="#1b1b1b" text-anchor="end" font-family="'Segoe UI Variable','Segoe UI',system-ui,sans-serif">12/12/2026</text>
+</svg>
