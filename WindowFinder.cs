@@ -1,5 +1,6 @@
-// WindowFinder: tray app to move, maximize, minimize and rescue windows across monitors.
-// Build: csc /target:winexe /out:WindowFinder.exe WindowFinder.cs
+// WindowFinder: a tray app to find lost windows and move them between monitors.
+// Build with build.cmd (uses the C# compiler that ships with .NET Framework 4.x).
+// MIT License, see LICENSE.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -47,11 +48,20 @@ static class Native
     [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder s, ref int n);
+    [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
 
     public const int SW_MAXIMIZE = 3, SW_MINIMIZE = 6, SW_RESTORE = 9;
     public const uint SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
     public const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80;
     public const uint GW_OWNER = 4;
+    public const int DWMWA_CLOAKED = 14;
+    public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    public const byte VK_MENU = 0x12;
+    public const uint KEYEVENTF_KEYUP = 2;
+    public const int WM_HOTKEY = 0x0312;
+    public const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_NOREPEAT = 0x4000;
+    public const uint EVENT_SYSTEM_FOREGROUND = 3, WINEVENT_OUTOFCONTEXT = 0;
+    public static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new IntPtr(-4);
 }
 
 class WinInfo
@@ -69,13 +79,15 @@ static class Wins
         var list = new List<WinInfo>();
         IntPtr shell = Native.GetShellWindow();
         uint myPid = (uint)Process.GetCurrentProcess().Id;
+        // Keep only what the taskbar would show: visible, titled, unowned, not a tool window,
+        // and not cloaked (cloaked windows live on another virtual desktop or are suspended UWP apps).
         Native.EnumWindows(delegate (IntPtr h, IntPtr l)
         {
             if (h == shell || !Native.IsWindowVisible(h)) return true;
             if (Native.GetWindow(h, Native.GW_OWNER) != IntPtr.Zero) return true;
             if ((Native.GetWindowLong(h, Native.GWL_EXSTYLE) & Native.WS_EX_TOOLWINDOW) != 0) return true;
             int cloaked;
-            if (Native.DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+            if (Native.DwmGetWindowAttribute(h, Native.DWMWA_CLOAKED, out cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
             int len = Native.GetWindowTextLength(h);
             if (len == 0) return true;
             uint pid;
@@ -93,7 +105,7 @@ static class Wins
 
     static string ExePath(uint pid)
     {
-        IntPtr p = Native.OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+        IntPtr p = Native.OpenProcess(Native.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
         if (p == IntPtr.Zero) return null;
         try
         {
@@ -198,8 +210,8 @@ static class Wins
             Native.BringWindowToTop(h);
             if (!Native.SetForegroundWindow(h))
             {
-                Native.keybd_event(0x12, 0, 0, UIntPtr.Zero);  // Alt down
-                Native.keybd_event(0x12, 0, 2, UIntPtr.Zero);  // Alt up
+                Native.keybd_event(Native.VK_MENU, 0, 0, UIntPtr.Zero);
+                Native.keybd_event(Native.VK_MENU, 0, Native.KEYEVENTF_KEYUP, UIntPtr.Zero);
                 Native.SetForegroundWindow(h);
             }
         }
@@ -256,19 +268,41 @@ static class Wins
     static double Clamp01(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 }
 
+class Shortcut
+{
+    public readonly Keys Key;
+    public readonly string Description;
+    public readonly Action Run;
+    public Shortcut(Keys key, string description, Action run) { Key = key; Description = description; Run = run; }
+    public string KeysText { get { return "Ctrl+Alt+" + Key; } }
+}
+
+// A hidden message-only window that receives WM_HOTKEY for a list of global shortcuts.
 class HotkeyWindow : NativeWindow, IDisposable
 {
-    public event Action<int> Pressed;
+    readonly List<Shortcut> registered = new List<Shortcut>();
+
     public HotkeyWindow() { CreateHandle(new CreateParams()); }
-    public bool Register(int id, uint mods, Keys key) { return Native.RegisterHotKey(Handle, id, mods | 0x4000 /*NOREPEAT*/, (uint)key); }
+
+    // Returns false if another app already owns the combination.
+    public bool Register(Shortcut s)
+    {
+        int id = registered.Count + 1;
+        if (!Native.RegisterHotKey(Handle, id, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, (uint)s.Key)) return false;
+        registered.Add(s);
+        return true;
+    }
+
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == 0x0312 && Pressed != null) Pressed(m.WParam.ToInt32());
+        int i = m.WParam.ToInt32() - 1;
+        if (m.Msg == Native.WM_HOTKEY && i >= 0 && i < registered.Count) registered[i].Run();
         base.WndProc(ref m);
     }
+
     public void Dispose()
     {
-        for (int i = 1; i <= 5; i++) Native.UnregisterHotKey(Handle, i);
+        for (int id = 1; id <= registered.Count; id++) Native.UnregisterHotKey(Handle, id);
         DestroyHandle();
     }
 }
@@ -277,65 +311,67 @@ class TrayApp : ApplicationContext
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string AppName = "WindowFinder";
-    const uint MOD_ALT = 1, MOD_CTRL = 2;
+    const string DisplayName = "Window Finder";
 
     readonly NotifyIcon tray;
+    readonly Icon trayIcon = MakeIcon();
     readonly ContextMenuStrip menu = new ContextMenuStrip();
     readonly HotkeyWindow hotkeys = new HotkeyWindow();
-    Native.WinEventProc winEvent;
-    IntPtr foregroundHook;
+    readonly Shortcut[] shortcuts;
+    readonly Native.WinEventProc winEvent; // kept in a field so the GC does not collect the callback
+    readonly IntPtr foregroundHook;
     readonly Dictionary<string, Image> iconCache = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
+    Font boldFont;
 
     public TrayApp()
     {
-        tray = new NotifyIcon { Icon = MakeIcon(), Text = "Window Finder", ContextMenuStrip = menu, Visible = true };
+        tray = new NotifyIcon { Icon = trayIcon, Text = DisplayName, ContextMenuStrip = menu, Visible = true };
+        // The menu is built on demand so the window list and monitor layout are always current.
+        // An empty ContextMenuStrip cancels its own Opening, so un-cancel it once items exist.
         menu.Opening += (s, e) => { BuildMenu(); e.Cancel = false; };
         tray.MouseUp += (s, e) =>
         {
-            // Left click opens the same menu as right click.
+            // Left click opens the same menu as right click. NotifyIcon only exposes this privately.
             if (e.Button == MouseButtons.Left)
                 typeof(NotifyIcon).GetMethod("ShowContextMenu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(tray, null);
         };
 
-        // Remember the last window you used (kept in a field so the delegate is not collected).
+        // Remember the last window you used, to know which monitor you are working on.
         Wins.NoteForeground(Native.GetForegroundWindow());
         winEvent = delegate (IntPtr hk, uint ev, IntPtr h, int obj, int child, uint thr, uint time) { if (obj == 0) Wins.NoteForeground(h); };
-        foregroundHook = Native.SetWinEventHook(3 /*EVENT_SYSTEM_FOREGROUND*/, 3, IntPtr.Zero, winEvent, 0, 0, 0 /*OUTOFCONTEXT*/);
+        foregroundHook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND,
+            IntPtr.Zero, winEvent, 0, 0, Native.WINEVENT_OUTOFCONTEXT);
 
-        hotkeys.Pressed += OnHotkey;
-        var failed = new List<string>();
-        if (!hotkeys.Register(1, MOD_CTRL | MOD_ALT, Keys.Left)) failed.Add("Ctrl+Alt+Left");
-        if (!hotkeys.Register(2, MOD_CTRL | MOD_ALT, Keys.Right)) failed.Add("Ctrl+Alt+Right");
-        if (!hotkeys.Register(3, MOD_CTRL | MOD_ALT, Keys.Up)) failed.Add("Ctrl+Alt+Up");
-        if (!hotkeys.Register(4, MOD_CTRL | MOD_ALT, Keys.Down)) failed.Add("Ctrl+Alt+Down");
-        if (!hotkeys.Register(5, MOD_CTRL | MOD_ALT, Keys.Home)) failed.Add("Ctrl+Alt+Home");
+        shortcuts = new[] {
+            new Shortcut(Keys.Left, "move the active window one monitor left", () => OnActive(h => Wins.Shift(h, -1))),
+            new Shortcut(Keys.Right, "move the active window one monitor right", () => OnActive(h => Wins.Shift(h, +1))),
+            new Shortcut(Keys.Up, "maximize / restore", () => OnActive(h => Wins.Show(h, Native.IsZoomed(h) ? Native.SW_RESTORE : Native.SW_MAXIMIZE))),
+            new Shortcut(Keys.Down, "minimize", () => OnActive(h => Wins.Show(h, Native.SW_MINIMIZE))),
+            new Shortcut(Keys.Home, "rescue lost windows to this monitor", () => Notify(Wins.RescueOffScreen())),
+        };
+        var failed = shortcuts.Where(s => !hotkeys.Register(s)).Select(s => s.KeysText).ToList();
         if (failed.Count > 0)
-            tray.ShowBalloonTip(5000, "Window Finder", "Another app already uses: " + string.Join(", ", failed), ToolTipIcon.Warning);
+            tray.ShowBalloonTip(5000, DisplayName, "Another app already uses: " + string.Join(", ", failed), ToolTipIcon.Warning);
     }
 
-    void OnHotkey(int id)
+    static void OnActive(Action<IntPtr> act)
     {
         IntPtr h = Native.GetForegroundWindow();
-        if (id == 5) { Notify(Wins.RescueOffScreen()); return; }
-        if (h == IntPtr.Zero) return;
-        switch (id)
-        {
-            case 1: Wins.Shift(h, -1); break;
-            case 2: Wins.Shift(h, +1); break;
-            case 3: Wins.Show(h, Native.IsZoomed(h) ? Native.SW_RESTORE : Native.SW_MAXIMIZE); break;
-            case 4: Wins.Show(h, Native.SW_MINIMIZE); break;
-        }
+        if (h != IntPtr.Zero) act(h);
     }
 
     void Notify(int rescued)
     {
-        tray.ShowBalloonTip(2500, "Window Finder",
+        tray.ShowBalloonTip(2500, DisplayName,
             rescued == 0 ? "No lost windows found." : "Moved " + rescued + " lost window(s) to the monitor you are using.", ToolTipIcon.Info);
     }
 
     void BuildMenu()
     {
+        // Dispose last time's items (and their submenus) rather than just dropping them.
+        foreach (var old in menu.Items.Cast<ToolStripItem>().ToList()) old.Dispose();
         menu.Items.Clear();
+        if (boldFont == null) boldFont = new Font(menu.Font, FontStyle.Bold);
         var screens = Wins.Screens();
         var here = Wins.CurrentScreen();
         int hereIdx = Array.FindIndex(screens, s => s.DeviceName == here.DeviceName);
@@ -353,7 +389,7 @@ class TrayApp : ApplicationContext
             item.Click += delegate { menu.Close(); Wins.Focus(h); };
 
             var bring = new ToolStripMenuItem("Bring here: " + hereName, null, delegate { Wins.BringHere(h); });
-            bring.Font = new Font(bring.Font, FontStyle.Bold);
+            bring.Font = boldFont;
             item.DropDownItems.Add(bring);
             item.DropDownItems.Add(new ToolStripSeparator());
 
@@ -377,12 +413,8 @@ class TrayApp : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Rescue lost windows (bring here: " + hereName + ")", null, delegate { Notify(Wins.RescueOffScreen()); }));
         var keys = new ToolStripMenuItem("Shortcuts");
-        foreach (var s in new[] {
-            "Ctrl+Alt+Left / Right:  move active window to monitor",
-            "Ctrl+Alt+Up:  maximize / restore",
-            "Ctrl+Alt+Down:  minimize",
-            "Ctrl+Alt+Home:  rescue lost windows to this monitor" })
-            keys.DropDownItems.Add(new ToolStripMenuItem(s) { Enabled = false });
+        foreach (var s in shortcuts)
+            keys.DropDownItems.Add(new ToolStripMenuItem(s.KeysText + ":  " + s.Description) { Enabled = false });
         menu.Items.Add(keys);
         var startup = new ToolStripMenuItem("Start with Windows") { Checked = StartsWithWindows() };
         startup.Click += delegate { SetStartWithWindows(!startup.Checked); };
@@ -438,12 +470,25 @@ class TrayApp : ApplicationContext
                 g.FillRectangle(stand, 10, 27, 12, 3);
             }
         }
-        return Icon.FromHandle(bmp.GetHicon());
+        // Icon.FromHandle does not own the HICON, so clone it and free the original.
+        IntPtr hIcon = bmp.GetHicon();
+        try { using (var tmp = Icon.FromHandle(hIcon)) return (Icon)tmp.Clone(); }
+        finally { Native.DestroyIcon(hIcon); bmp.Dispose(); }
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { if (foregroundHook != IntPtr.Zero) Native.UnhookWinEvent(foregroundHook); hotkeys.Dispose(); tray.Visible = false; tray.Dispose(); menu.Dispose(); }
+        if (disposing)
+        {
+            if (foregroundHook != IntPtr.Zero) Native.UnhookWinEvent(foregroundHook);
+            hotkeys.Dispose();
+            tray.Visible = false;
+            tray.Dispose();
+            trayIcon.Dispose();
+            menu.Dispose();
+            if (boldFont != null) boldFont.Dispose();
+            foreach (var img in iconCache.Values) if (img != null) img.Dispose();
+        }
         base.Dispose(disposing);
     }
 
@@ -463,7 +508,9 @@ static class Program
         using (new Mutex(true, "WindowFinder_SingleInstance", out fresh))
         {
             if (!fresh) return;
-            try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { } // per-monitor v2: real pixel coords
+            // Per-monitor DPI awareness, so window and screen coordinates are real pixels on
+            // mixed-DPI setups. The call does not exist before Windows 10 1703; ignore that.
+            try { Native.SetProcessDpiAwarenessContext(Native.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); } catch (EntryPointNotFoundException) { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using (var app = new TrayApp()) Application.Run(app);
